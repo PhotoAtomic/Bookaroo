@@ -1,0 +1,155 @@
+@page "/"
+@rendermode InteractiveServer
+@implements IDisposable
+@using Bookaroo.Core.Ai
+@using Bookaroo.Core.Jobs
+@using Bookaroo.Core.Models
+@inject JobManager Jobs
+@inject BookarooOptions Options
+
+<PageTitle>Bookaroo — Genera un paper</PageTitle>
+
+<h1>Genera un paper</h1>
+<p class="subtitle">
+    Scegli un argomento su cui vuoi istruirti: Bookaroo cerca fonti libere e autorevoli,
+    ne salva una copia locale e sintetizza un paper in PDF con bibliografia verificabile.
+</p>
+
+<div class="card">
+    <label class="field">
+        Argomento
+        <input @bind="_topic" @bind:event="oninput" placeholder="Es. L'entanglement quantistico" disabled="@IsRunning" />
+    </label>
+
+    <div class="row">
+        <label class="field">
+            Pagine
+            <input type="number" min="1" max="10" @bind="_pages" disabled="@IsRunning" />
+        </label>
+        <label class="field">
+            Lingua
+            <select @bind="_language" disabled="@IsRunning">
+                <option value="it">Italiano</option>
+                <option value="en">English</option>
+                <option value="fr">Français</option>
+                <option value="de">Deutsch</option>
+                <option value="es">Español</option>
+            </select>
+        </label>
+        <label class="field">
+            Modello AI
+            <select @bind="_provider" disabled="@IsRunning">
+                @foreach (var p in ChatClientFactory.KnownProviders)
+                {
+                    <option value="@p">@ProviderLabel(p)</option>
+                }
+            </select>
+        </label>
+    </div>
+
+    <button class="primary" @onclick="Start" disabled="@(IsRunning || string.IsNullOrWhiteSpace(_topic))">
+        @(IsRunning ? "Generazione in corso…" : "Genera il paper")
+    </button>
+</div>
+
+@if (_job is not null)
+{
+    <div class="card">
+        <div class="progress-header">
+            <strong>@StatusLabel(_job.Status)</strong>
+            <span class="stage">@_job.Stage</span>
+            <span class="pct">@((int)(_job.Percent * 100))%</span>
+        </div>
+        <div class="progress-track">
+            <div class="progress-bar @(_job.Status == JobStatus.Error ? "error" : "")"
+                 style="width:@((int)(_job.Percent * 100))%"></div>
+        </div>
+
+        @if (_job.Status == JobStatus.Error)
+        {
+            <p class="error-text">@_job.Error</p>
+        }
+
+        @if (_job is { Status: JobStatus.Done, Result: { } result })
+        {
+            <p class="done-text">
+                <strong>@result.Title</strong><br />
+                <a class="primary-link" href="/papers/@result.Slug/paper.pdf" target="_blank">📄 Apri il PDF</a>
+            </p>
+            <h3>Fonti utilizzate</h3>
+            <ul class="sources">
+                @foreach (var s in result.Sources)
+                {
+                    <li>
+                        <span class="src-index">[@s.Index]</span> @s.FormattedCitation
+                        @if (s is { DownloadOk: true, LocalFile: not null })
+                        {
+                            <a href="/papers/@result.Slug/@s.LocalFile" target="_blank">copia locale</a>
+                        }
+                        else
+                        {
+                            <span class="src-failed">download fallito</span>
+                        }
+                        <a href="@s.Candidate.Url" target="_blank">originale</a>
+                    </li>
+                }
+            </ul>
+        }
+
+        <details open="@(_job.Status == JobStatus.Running)">
+            <summary>Log</summary>
+            <pre class="log">@string.Join("\n", _job.Log)</pre>
+        </details>
+    </div>
+}
+
+@code {
+    private string _topic = "";
+    private int _pages;
+    private string _language = "it";
+    private string _provider = "anthropic";
+    private Job? _job;
+
+    private bool IsRunning => _job is { Status: JobStatus.Queued or JobStatus.Running };
+
+    protected override void OnInitialized()
+    {
+        _pages = Options.DefaultPages;
+        _language = Options.DefaultLanguage;
+        _provider = Options.DefaultProvider;
+        Jobs.Changed += OnJobsChanged;
+    }
+
+    private void OnJobsChanged() => _ = InvokeAsync(StateHasChanged);
+
+    private void Start()
+    {
+        _job = Jobs.Start(new GenerationRequest
+        {
+            Topic = _topic.Trim(),
+            Pages = Math.Clamp(_pages, 1, 10),
+            Language = _language,
+            Provider = _provider,
+        });
+    }
+
+    private static string ProviderLabel(string p) => p switch
+    {
+        "anthropic" => ChatClientFactory.IsConfigured(p) ? "Claude (Anthropic)" : "Claude (Anthropic) — chiave API mancante",
+        "openai" => ChatClientFactory.IsConfigured(p) ? "OpenAI" : "OpenAI — chiave API mancante",
+        "ollama" => "Ollama (locale, best effort)",
+        "fake" => "Fake (test offline)",
+        _ => p,
+    };
+
+    private static string StatusLabel(JobStatus status) => status switch
+    {
+        JobStatus.Queued => "In coda",
+        JobStatus.Running => "In esecuzione",
+        JobStatus.Done => "Completato",
+        JobStatus.Error => "Errore",
+        _ => status.ToString(),
+    };
+
+    public void Dispose() => Jobs.Changed -= OnJobsChanged;
+}

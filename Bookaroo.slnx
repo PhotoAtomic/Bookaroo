@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Bookaroo.Core/Bookaroo.Core.csproj" />
+    <Project Path="src/Bookaroo.Web/Bookaroo.Web.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Bookaroo.Core.Tests/Bookaroo.Core.Tests.csproj" />
+  </Folder>
+</Solution>

@@ -1,0 +1,57 @@
+@page "/papers"
+@rendermode InteractiveServer
+@using Bookaroo.Core.Ai
+@using Bookaroo.Core.Pipeline
+@inject BookarooOptions Options
+
+<PageTitle>Bookaroo — Paper generati</PageTitle>
+
+<h1>Paper generati</h1>
+
+@if (_papers.Count == 0)
+{
+    <p class="subtitle">Nessun paper ancora. <a href="/">Generane uno</a>.</p>
+}
+else
+{
+    <div class="card">
+        <table class="papers-table">
+            <thead>
+                <tr>
+                    <th>Titolo</th>
+                    <th>Data</th>
+                    <th>Fonti</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var p in _papers)
+                {
+                    <tr>
+                        <td>@p.Title</td>
+                        <td>@p.CreatedAt.ToString("yyyy-MM-dd HH:mm")</td>
+                        <td>@p.SourceCount</td>
+                        <td>
+                            @if (p.HasPdf)
+                            {
+                                <a href="/papers/@p.Slug/paper.pdf" target="_blank">📄 PDF</a>
+                            }
+                            <a href="/papers/@p.Slug/sources.json" target="_blank">fonti</a>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+    <p class="hint">
+        Ogni paper vive in <code>papers/&lt;titolo&gt;/</code> con il PDF, il manifest <code>sources.json</code>
+        e la cartella <code>references/</code> con le copie locali delle fonti — la cartella è portabile.
+    </p>
+}
+
+@code {
+    private IReadOnlyList<PaperSummary> _papers = [];
+
+    protected override void OnInitialized()
+        => _papers = PaperCatalog.Scan(Options.PapersDirectory);
+}
