@@ -41,14 +41,19 @@ public sealed class PaperGenerator(
                 : "Scomposizione della tesi in query di ricerca"));
             var queries = await PlanQueriesAsync(chatClient, request, progress, ct);
 
+            var sourceTarget = EffectiveSourceTarget(
+                request.MaxSources,
+                chatFactory.IsLite(request.Provider),
+                chatFactory.MaxSelectedSources(request.Provider));
+
             progress.Report(new("search", 0.05, $"Ricerca fonti ({string.Join(", ", queries)})"));
-            var candidates = await SearchAsync(request, queries, progress, ct);
+            var candidates = await SearchAsync(request, queries, sourceTarget, progress, ct);
             if (candidates.Count == 0)
                 throw new InvalidOperationException(
                     "Nessuna fonte trovata. Prova a riformulare l'argomento (una frase inglese di solito trova più fonti).");
 
             progress.Report(new("select", 0.20, $"{candidates.Count} candidati trovati, selezione in corso"));
-            var selected = await SelectAsync(chatClient, request, candidates, ct);
+            var selected = await SelectAsync(chatClient, request, candidates, sourceTarget, ct);
             progress.Report(new("select", 0.30, $"Selezionate {selected.Count} fonti"));
 
             progress.Report(new("snapshot", 0.31, "Ricerca versioni open access (Unpaywall)"));
@@ -129,10 +134,11 @@ public sealed class PaperGenerator(
     }
 
     private async Task<List<SourceCandidate>> SearchAsync(
-        GenerationRequest request, IReadOnlyList<string> queries,
+        GenerationRequest request, IReadOnlyList<string> queries, int sourceTarget,
         IProgress<JobProgress> progress, CancellationToken ct)
     {
-        var perProvider = Math.Max(4, 8 / queries.Count);
+        // `limit` is just a query parameter — a larger candidate pool costs zero extra requests
+        var perProvider = Math.Clamp(sourceTarget + 2, 6, 15);
         var tasks = providers.SelectMany(p => queries.Select(query => (Provider: p, Query: query)))
             .Select(async pair =>
             {
@@ -167,11 +173,19 @@ public sealed class PaperGenerator(
         return candidates;
     }
 
+    /// <summary>Resolves the source target: explicit request clamped to 2..12 (0 = provider
+    /// default); lite providers are capped at 6 so excerpts still fit their context window.</summary>
+    public static int EffectiveSourceTarget(int requested, bool isLite, int providerDefault)
+    {
+        var count = requested > 0 ? Math.Clamp(requested, 2, 12) : providerDefault;
+        return isLite ? Math.Min(count, 6) : count;
+    }
+
     private async Task<List<SourceCandidate>> SelectAsync(
         Microsoft.Extensions.AI.IChatClient chatClient, GenerationRequest request,
-        List<SourceCandidate> candidates, CancellationToken ct)
+        List<SourceCandidate> candidates, int sourceTarget, CancellationToken ct)
     {
-        var count = Math.Min(chatFactory.MaxSelectedSources(request.Provider), candidates.Count);
+        var count = Math.Min(sourceTarget, candidates.Count);
         try
         {
             var (system, user) = Prompts.Selection(request.Topic, request.Language, candidates, count, request.Thesis);

@@ -54,6 +54,11 @@ public sealed record GenerationRequest
     public string? Thesis { get; init; }
 
     public int Pages { get; init; } = 2;
+
+    /// <summary>Requested number of sources to select and download (0 = provider default).
+    /// Clamped to 2..12; "lite" providers (Ollama) are capped lower to fit their context.</summary>
+    public int MaxSources { get; init; }
+
     public string Language { get; init; } = "it";
     public string Provider { get; init; } = "anthropic";
 }

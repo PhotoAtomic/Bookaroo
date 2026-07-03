@@ -34,6 +34,11 @@
             <input type="number" min="1" max="10" @bind="_pages" disabled="@IsRunning" />
         </label>
         <label class="field">
+            Fonti
+            <input type="number" min="2" max="12" @bind="_sources" disabled="@IsRunning"
+                   title="Numero di fonti da selezionare e scaricare (più fonti = paper più completo, generazione più lenta)" />
+        </label>
+        <label class="field">
             Lingua
             <select @bind="_language" disabled="@IsRunning">
                 <option value="it">Italiano</option>
@@ -115,6 +120,7 @@
     private string _topic = "";
     private string _thesis = "";
     private int _pages;
+    private int _sources;
     private string _language = "it";
     private string _provider = "anthropic";
     private Job? _job;
@@ -124,6 +130,7 @@
     protected override void OnInitialized()
     {
         _pages = Options.DefaultPages;
+        _sources = Options.MaxSelectedSources;
         _language = Options.DefaultLanguage;
         _provider = Options.DefaultProvider;
         Jobs.Changed += OnJobsChanged;
@@ -143,6 +150,7 @@
             Topic = topic,
             Thesis = thesis,
             Pages = Math.Clamp(_pages, 1, 10),
+            MaxSources = Math.Clamp(_sources, 2, 12),
             Language = _language,
             Provider = _provider,
         });
