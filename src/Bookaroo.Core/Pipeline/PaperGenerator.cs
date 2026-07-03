@@ -23,6 +23,8 @@ public sealed class PaperGenerator(
         WriteIndented = true,
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+        // keep accented characters literal in the manifest instead of ù escapes
+        Encoder = System.Text.Encodings.Web.JavaScriptEncoder.Create(System.Text.Unicode.UnicodeRanges.All),
     };
 
     public async Task<PaperResult> GenerateAsync(GenerationRequest request, IProgress<JobProgress> progress, CancellationToken ct)
@@ -74,6 +76,7 @@ public sealed class PaperGenerator(
                 : $"Valutazione della tesi con le fonti ({request.Provider})"));
             var (system, user) = Prompts.Synthesis(request.Topic, request.Language, request.Pages, withExcerpts, request.Thesis);
             var paper = await StructuredAi.GetAsync<PaperDocument>(chatClient, system, user, ct);
+            paper = TextNormalizer.Normalize(paper); // repair double-escaped \uXXXX from some models
             paper = Sanitize(paper, cited.Select(r => r.Index).ToHashSet());
 
             progress.Report(new("persist", 0.86, "Scrittura manifest e metadati"));
@@ -81,6 +84,8 @@ public sealed class PaperGenerator(
                 JsonSerializer.Serialize(paper, JsonOptions), ct);
             await File.WriteAllTextAsync(Path.Combine(tmpDir, "sources.json"),
                 JsonSerializer.Serialize(records, JsonOptions), ct);
+            await File.WriteAllTextAsync(Path.Combine(tmpDir, "meta.json"),
+                JsonSerializer.Serialize(new PaperMeta(request.Language, request.Thesis is not null), JsonOptions), ct);
 
             progress.Report(new("render", 0.90, "Generazione del PDF"));
             var pdfPath = Path.Combine(tmpDir, "paper.pdf");

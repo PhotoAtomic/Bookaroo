@@ -60,6 +60,10 @@ app.UseAntiforgery();
 var papersDir = Path.GetFullPath(options.PapersDirectory);
 Directory.CreateDirectory(papersDir);
 PaperCatalog.CleanupTempDirectories(papersDir, TimeSpan.FromHours(24));
+// Self-heal papers generated before unicode-escape normalization existed.
+var repaired = PaperMaintenance.RepairEncodings(papersDir, options.DefaultLanguage);
+if (repaired > 0)
+    app.Logger.LogInformation("Bookaroo: riparata la codifica di {Count} paper esistenti", repaired);
 app.UseStaticFiles(new StaticFileOptions
 {
     FileProvider = new PhysicalFileProvider(papersDir),
