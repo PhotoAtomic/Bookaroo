@@ -30,6 +30,10 @@ public sealed class SemanticScholarProvider(HttpClient http) : ISourceProvider
             if (paper.TryGetProperty("openAccessPdf", out var oa) && oa.ValueKind == JsonValueKind.Object)
                 pdfUrl = oa.TryGetProperty("url", out var pu) ? pu.GetString() : null;
 
+            string? doi = null;
+            if (paper.TryGetProperty("externalIds", out var ids) && ids.ValueKind == JsonValueKind.Object)
+                doi = ids.TryGetProperty("DOI", out var d) && d.ValueKind == JsonValueKind.String ? d.GetString() : null;
+
             results.Add(new SourceCandidate
             {
                 Id = paper.GetProperty("paperId").GetString() ?? title,
@@ -43,6 +47,7 @@ public sealed class SemanticScholarProvider(HttpClient http) : ISourceProvider
                 Year = paper.TryGetProperty("year", out var y) && y.ValueKind == JsonValueKind.Number
                     ? y.GetInt32() : null,
                 Url = pageUrl,
+                Doi = doi,
                 DownloadUrl = pdfUrl,
                 Media = pdfUrl is not null ? MediaType.Pdf : MediaType.Html,
                 Summary = paper.TryGetProperty("abstract", out var abs) ? abs.GetString() ?? "" : "",

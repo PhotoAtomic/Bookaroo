@@ -14,6 +14,7 @@ public sealed record JobProgress(string Stage, double Percent, string? LogLine =
 public sealed class PaperGenerator(
     IReadOnlyList<ISourceProvider> providers,
     SnapshotService snapshots,
+    UnpaywallResolver unpaywall,
     ChatClientFactory chatFactory,
     BookarooOptions options)
 {
@@ -47,6 +48,9 @@ public sealed class PaperGenerator(
             progress.Report(new("select", 0.20, $"{candidates.Count} candidati trovati, selezione in corso"));
             var selected = await SelectAsync(chatClient, request, candidates, ct);
             progress.Report(new("select", 0.30, $"Selezionate {selected.Count} fonti"));
+
+            progress.Report(new("snapshot", 0.31, "Ricerca versioni open access (Unpaywall)"));
+            selected = await ResolveOpenAccessAsync(selected, progress, ct);
 
             progress.Report(new("snapshot", 0.32, "Download delle copie locali"));
             var records = await SnapshotAsync(selected, tmpDir, request.Language, progress, ct);
@@ -192,6 +196,22 @@ public sealed class PaperGenerator(
             })
             .Take(count)
             .ToList();
+    }
+
+    /// <summary>Asks Unpaywall for a legal open-access copy of every DOI-bearing candidate
+    /// that lacks a direct download (typically Crossref paywalled landing pages).</summary>
+    private async Task<List<SourceCandidate>> ResolveOpenAccessAsync(
+        List<SourceCandidate> selected, IProgress<JobProgress> progress, CancellationToken ct)
+    {
+        var resolved = await Task.WhenAll(selected.Select(async c =>
+        {
+            var (candidate, upgraded) = await unpaywall.ResolveAsync(c, ct);
+            if (upgraded)
+                progress.Report(new("snapshot", 0.31,
+                    $"Unpaywall: trovata versione open access di \"{c.Title}\""));
+            return candidate;
+        }));
+        return [.. resolved];
     }
 
     private async Task<List<SourceRecord>> SnapshotAsync(

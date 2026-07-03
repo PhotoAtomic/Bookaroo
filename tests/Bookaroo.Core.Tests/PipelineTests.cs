@@ -52,6 +52,7 @@ public class PipelineTests : IDisposable
         var generator = new PaperGenerator(
             [new ArxivProvider(http), new WikipediaProvider(http)],
             new SnapshotService(http),
+            new UnpaywallResolver(http, "test@test.dev"),
             new ChatClientFactory(options),
             options);
 
@@ -120,6 +121,7 @@ public class PipelineTests : IDisposable
         var generator = new PaperGenerator(
             [new ArxivProvider(http), new WikipediaProvider(http)],
             new SnapshotService(http),
+            new UnpaywallResolver(http, "test@test.dev"),
             new ChatClientFactory(options),
             options);
 

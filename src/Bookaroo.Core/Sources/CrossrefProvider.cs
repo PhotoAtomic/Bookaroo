@@ -57,7 +57,8 @@ public sealed partial class CrossrefProvider(HttpClient http, string contactEmai
                     : [],
                 Year = year,
                 Url = $"https://doi.org/{doi}",
-                DownloadUrl = null, // landing page snapshot
+                Doi = doi,
+                DownloadUrl = null, // Unpaywall may upgrade this to an OA PDF; otherwise landing page snapshot
                 Media = MediaType.Html,
                 Summary = Tags().Replace(summary, " ").Trim(), // Crossref abstracts are JATS XML
             });

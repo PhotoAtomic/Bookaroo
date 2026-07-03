@@ -34,6 +34,8 @@ builder.Services.AddSingleton<IReadOnlyList<ISourceProvider>>(sp =>
 });
 builder.Services.AddSingleton(sp =>
     new SnapshotService(sp.GetRequiredService<IHttpClientFactory>().CreateClient("bookaroo")));
+builder.Services.AddSingleton(sp =>
+    new UnpaywallResolver(sp.GetRequiredService<IHttpClientFactory>().CreateClient("bookaroo"), options.ContactEmail));
 builder.Services.AddSingleton<ChatClientFactory>();
 builder.Services.AddSingleton<PaperGenerator>();
 builder.Services.AddSingleton<JobManager>();

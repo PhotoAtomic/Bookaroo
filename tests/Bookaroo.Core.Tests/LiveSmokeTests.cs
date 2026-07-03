@@ -94,6 +94,7 @@ public class LiveSmokeTests
                     new GutenbergProvider(http),
                 ],
                 new SnapshotService(http),
+                new UnpaywallResolver(http, options.ContactEmail),
                 new ChatClientFactory(options),
                 options);
 

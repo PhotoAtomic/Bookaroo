@@ -38,6 +38,9 @@ public sealed record SourceCandidate
     /// <summary>Canonical public URL — this is what goes in the bibliography.</summary>
     public required string Url { get; init; }
 
+    /// <summary>DOI when known (Crossref, Semantic Scholar) — lets Unpaywall find an open-access copy.</summary>
+    public string? Doi { get; init; }
+
     /// <summary>Directly fetchable artifact (PDF, REST HTML, plain text). Null = snapshot the Url itself.</summary>
     public string? DownloadUrl { get; init; }
 
