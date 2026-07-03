@@ -23,9 +23,20 @@ papers/<titolo-del-paper>/
 - [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)
 - Una chiave API per il provider AI scelto:
   - **Claude (consigliato)**: variabile d'ambiente `ANTHROPIC_API_KEY`
+  - **Claude via Azure AI Foundry**: endpoint stile Anthropic — imposta gli user secrets `Bookaroo:FoundryResource` (il `<resource>` in `https://<resource>.services.ai.azure.com/anthropic/v1`) e `Bookaroo:FoundryApiKey`
   - **OpenAI**: variabile d'ambiente `OPENAI_API_KEY`
   - **Ollama**: nessuna chiave, serve [Ollama](https://ollama.com) in esecuzione locale (qualità "best effort")
   - **Fake**: nessuna chiave — provider deterministico per provare la pipeline offline
+
+### Configurare Azure AI Foundry (user secrets)
+
+```powershell
+dotnet user-secrets set "Bookaroo:FoundryResource" "<nome-risorsa>" --project src/Bookaroo.Web
+dotnet user-secrets set "Bookaroo:FoundryApiKey" "<chiave>" --project src/Bookaroo.Web
+dotnet user-secrets set "Bookaroo:DefaultProvider" "foundry" --project src/Bookaroo.Web   # opzionale
+```
+
+Gli user secrets restano fuori dal repository. Poi seleziona **Claude (Azure AI Foundry)** nel menu del modello.
 
 ## Avvio
 

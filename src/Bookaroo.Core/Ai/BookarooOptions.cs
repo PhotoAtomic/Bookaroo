@@ -9,7 +9,14 @@ public sealed class BookarooOptions
     public string OllamaModel { get; set; } = "llama3.1";
     public string OllamaHost { get; set; } = "http://localhost:11434";
 
-    public int MaxOutputTokens { get; set; } = 64000;
+    /// <summary>Azure AI Foundry resource name (the "&lt;resource&gt;" in
+    /// https://&lt;resource&gt;.services.ai.azure.com/anthropic/v1). Set via user secrets.</summary>
+    public string FoundryResource { get; set; } = "";
+    /// <summary>Azure AI Foundry x-api-key. Set via user secrets, never in appsettings.</summary>
+    public string FoundryApiKey { get; set; } = "";
+    public string FoundryModel { get; set; } = "claude-opus-4-8";
+
+    public int MaxOutputTokens { get; set; } = 16000;
     public string DefaultLanguage { get; set; } = "it";
     public int DefaultPages { get; set; } = 2;
 

@@ -6,6 +6,7 @@
 @using Bookaroo.Core.Models
 @inject JobManager Jobs
 @inject BookarooOptions Options
+@inject ChatClientFactory Factory
 
 <PageTitle>Bookaroo — Genera un paper</PageTitle>
 
@@ -133,10 +134,11 @@
         });
     }
 
-    private static string ProviderLabel(string p) => p switch
+    private string ProviderLabel(string p) => p switch
     {
-        "anthropic" => ChatClientFactory.IsConfigured(p) ? "Claude (Anthropic)" : "Claude (Anthropic) — chiave API mancante",
-        "openai" => ChatClientFactory.IsConfigured(p) ? "OpenAI" : "OpenAI — chiave API mancante",
+        "anthropic" => Factory.IsConfigured(p) ? "Claude (Anthropic)" : "Claude (Anthropic) — chiave API mancante",
+        "foundry" => Factory.IsConfigured(p) ? "Claude (Azure AI Foundry)" : "Claude (Azure AI Foundry) — non configurato",
+        "openai" => Factory.IsConfigured(p) ? "OpenAI" : "OpenAI — chiave API mancante",
         "ollama" => "Ollama (locale, best effort)",
         "fake" => "Fake (test offline)",
         _ => p,

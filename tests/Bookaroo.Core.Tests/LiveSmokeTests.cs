@@ -14,9 +14,39 @@ namespace Bookaroo.Core.Tests;
 public class LiveSmokeTests
 {
     [Fact]
+    public async Task Foundry_StructuredOutputCall_Works()
+    {
+        var resource = Environment.GetEnvironmentVariable("BOOKAROO_FOUNDRY_RESOURCE");
+        var key = Environment.GetEnvironmentVariable("BOOKAROO_FOUNDRY_KEY");
+        if (resource is null || key is null)
+            return; // credentials not provided in this environment
+
+        var factory = new ChatClientFactory(new BookarooOptions
+        {
+            FoundryResource = resource,
+            FoundryApiKey = key,
+            MaxOutputTokens = 2048,
+        });
+        using var client = factory.Create("foundry");
+
+        var selection = await StructuredAi.GetAsync<SourceSelection>(client,
+            "You select sources and answer with structured JSON.",
+            "Candidates: 1. A relevant paper 2. An off-topic blog post 3. A relevant encyclopedia entry. " +
+            "Select the two relevant ones.",
+            default);
+
+        Assert.Equal([1, 3], selection.Selected.Order());
+    }
+
+    [Fact]
     public async Task RealSearchAndSnapshot_FakeLlm_ProducesPaper()
     {
-        var papersDir = Path.Combine(Path.GetTempPath(), $"bookaroo-live-{Guid.NewGuid():N}");
+        // Provider override for a fully-real run, e.g. BOOKAROO_LIVE_PROVIDER=foundry
+        // (with BOOKAROO_FOUNDRY_RESOURCE / BOOKAROO_FOUNDRY_KEY set).
+        var provider = Environment.GetEnvironmentVariable("BOOKAROO_LIVE_PROVIDER") ?? "fake";
+        // Set BOOKAROO_LIVE_OUTPUT to keep the generated paper (e.g. the web app's papers folder).
+        var keepOutput = Environment.GetEnvironmentVariable("BOOKAROO_LIVE_OUTPUT");
+        var papersDir = keepOutput ?? Path.Combine(Path.GetTempPath(), $"bookaroo-live-{Guid.NewGuid():N}");
         var http = new HttpClient(new HttpClientHandler { AllowAutoRedirect = true })
         {
             Timeout = TimeSpan.FromSeconds(30),
@@ -26,7 +56,12 @@ public class LiveSmokeTests
 
         try
         {
-            var options = new BookarooOptions { PapersDirectory = papersDir };
+            var options = new BookarooOptions
+            {
+                PapersDirectory = papersDir,
+                FoundryResource = Environment.GetEnvironmentVariable("BOOKAROO_FOUNDRY_RESOURCE") ?? "",
+                FoundryApiKey = Environment.GetEnvironmentVariable("BOOKAROO_FOUNDRY_KEY") ?? "",
+            };
             var generator = new PaperGenerator(
                 [
                     new ArxivProvider(http),
@@ -43,7 +78,7 @@ public class LiveSmokeTests
             var progress = new Progress<JobProgress>(p => { if (p.LogLine is not null) lock (log) log.Add(p.LogLine); });
 
             var result = await generator.GenerateAsync(
-                new GenerationRequest { Topic = "photosynthesis", Language = "it", Provider = "fake" },
+                new GenerationRequest { Topic = "photosynthesis", Language = "it", Provider = provider },
                 progress, CancellationToken.None);
 
             var dir = Path.Combine(papersDir, result.Slug);
@@ -53,7 +88,7 @@ public class LiveSmokeTests
         finally
         {
             http.Dispose();
-            if (Directory.Exists(papersDir))
+            if (keepOutput is null && Directory.Exists(papersDir))
                 Directory.Delete(papersDir, recursive: true);
         }
     }
