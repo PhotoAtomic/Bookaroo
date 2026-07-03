@@ -20,9 +20,12 @@ builder.Services.AddHttpClient("bookaroo", client =>
     client.DefaultRequestHeaders.UserAgent.ParseAdd($"(local-research-tool; {options.ContactEmail})");
 });
 
+// One polite front for all free services: per-host soft rate limits + exponential backoff.
+builder.Services.AddSingleton(sp =>
+    new PoliteHttpClient(sp.GetRequiredService<IHttpClientFactory>().CreateClient("bookaroo")));
 builder.Services.AddSingleton<IReadOnlyList<ISourceProvider>>(sp =>
 {
-    var http = sp.GetRequiredService<IHttpClientFactory>().CreateClient("bookaroo");
+    var http = sp.GetRequiredService<PoliteHttpClient>();
     return
     [
         new ArxivProvider(http),
@@ -32,10 +35,8 @@ builder.Services.AddSingleton<IReadOnlyList<ISourceProvider>>(sp =>
         new GutenbergProvider(http),
     ];
 });
-builder.Services.AddSingleton(sp =>
-    new SnapshotService(sp.GetRequiredService<IHttpClientFactory>().CreateClient("bookaroo")));
-builder.Services.AddSingleton(sp =>
-    new UnpaywallResolver(sp.GetRequiredService<IHttpClientFactory>().CreateClient("bookaroo"), options.ContactEmail));
+builder.Services.AddSingleton(sp => new SnapshotService(sp.GetRequiredService<PoliteHttpClient>()));
+builder.Services.AddSingleton(sp => new UnpaywallResolver(sp.GetRequiredService<PoliteHttpClient>(), options.ContactEmail));
 builder.Services.AddSingleton<ChatClientFactory>();
 builder.Services.AddSingleton<PaperGenerator>();
 builder.Services.AddSingleton<JobManager>();

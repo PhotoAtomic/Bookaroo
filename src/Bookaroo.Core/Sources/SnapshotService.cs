@@ -8,8 +8,9 @@ using Bookaroo.Core.Slugs;
 
 namespace Bookaroo.Core.Sources;
 
-/// <summary>Downloads a complete local copy of a source into the paper's references folder.</summary>
-public sealed class SnapshotService(HttpClient http)
+/// <summary>Downloads a complete local copy of a source into the paper's references folder.
+/// Rate limiting and backoff are delegated to <see cref="PoliteHttpClient"/>.</summary>
+public sealed class SnapshotService(PoliteHttpClient http)
 {
     private const long MaxPdfBytes = 30 * 1024 * 1024;
 
@@ -54,7 +55,9 @@ public sealed class SnapshotService(HttpClient http)
 
             return record with { DownloadOk = true, LocalFile = $"references/{fileName}" };
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        // an HTTP timeout is a TaskCanceledException: treat it as a failed download,
+        // only a real caller cancellation may propagate
+        catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
         {
             return record with { Error = ex.Message };
         }
@@ -62,7 +65,7 @@ public sealed class SnapshotService(HttpClient http)
 
     private async Task DownloadPdfAsync(string url, string fullPath, CancellationToken ct)
     {
-        using var response = await http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct);
+        using var response = await http.GetAsync(url, ct, HttpCompletionOption.ResponseHeadersRead);
         response.EnsureSuccessStatusCode();
         if (response.Content.Headers.ContentLength is > MaxPdfBytes)
             throw new InvalidOperationException($"PDF larger than {MaxPdfBytes / (1024 * 1024)} MB");

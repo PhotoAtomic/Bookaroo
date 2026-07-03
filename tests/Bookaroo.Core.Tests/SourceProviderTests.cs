@@ -26,7 +26,7 @@ public class SourceProviderTests
         var mock = new MockHttpMessageHandler();
         mock.When("https://export.arxiv.org/api/query*").Respond("application/atom+xml", atom);
 
-        var results = await new ArxivProvider(mock.ToHttpClient()).SearchAsync("entanglement", "it", 5, default);
+        var results = await new ArxivProvider(mock.Polite()).SearchAsync("entanglement", "it", 5, default);
 
         var c = Assert.Single(results);
         Assert.Equal("2101.00001v2", c.Id);
@@ -47,7 +47,7 @@ public class SourceProviderTests
             .WithQueryString("max_results", "5")
             .Respond("application/atom+xml", "<feed xmlns=\"http://www.w3.org/2005/Atom\"></feed>");
 
-        await new ArxivProvider(mock.ToHttpClient())
+        await new ArxivProvider(mock.Polite())
             .SearchAsync("spiking neural network: teoria, prototipo in .NET", "it", 5, default);
 
         mock.VerifyNoOutstandingExpectation();
@@ -62,7 +62,7 @@ public class SourceProviderTests
         mock.Expect("https://api.semanticscholar.org/graph/v1/paper/search*")
             .Respond("application/json", """{"data":[{"paperId":"x","title":"T","url":"https://s2/x","authors":[]}]}""");
 
-        var results = await new SemanticScholarProvider(mock.ToHttpClient()).SearchAsync("q", "it", 5, default);
+        var results = await new SemanticScholarProvider(mock.Polite()).SearchAsync("q", "it", 5, default);
 
         Assert.Single(results);
         mock.VerifyNoOutstandingExpectation();
@@ -83,7 +83,7 @@ public class SourceProviderTests
                 };
             });
 
-        var provider = new SemanticScholarProvider(mock.ToHttpClient(), "s2-key");
+        var provider = new SemanticScholarProvider(mock.Polite(), "s2-key");
         await Task.WhenAll(
             provider.SearchAsync("query one", "it", 5, default),
             provider.SearchAsync("query two", "it", 5, default),
@@ -104,7 +104,7 @@ public class SourceProviderTests
             .WithHeaders("x-api-key", "s2-key")
             .Respond("application/json", """{"data":[]}""");
 
-        await new SemanticScholarProvider(mock.ToHttpClient(), "s2-key").SearchAsync("q", "it", 5, default);
+        await new SemanticScholarProvider(mock.Polite(), "s2-key").SearchAsync("q", "it", 5, default);
 
         mock.VerifyNoOutstandingExpectation();
     }
@@ -118,7 +118,7 @@ public class SourceProviderTests
         mock.When("https://en.wikipedia.org/w/rest.php/v1/search/page*")
             .Respond("application/json", """{"pages":[{"id":2,"title":"Quantum entanglement","description":"physical phenomenon"}]}""");
 
-        var results = await new WikipediaProvider(mock.ToHttpClient()).SearchAsync("entanglement", "it", 4, default);
+        var results = await new WikipediaProvider(mock.Polite()).SearchAsync("entanglement", "it", 4, default);
 
         Assert.Equal(2, results.Count);
         Assert.Contains(results, c => c.Url == "https://it.wikipedia.org/wiki/Entanglement_quantistico");
@@ -143,7 +143,7 @@ public class SourceProviderTests
                 ]}
                 """);
 
-        var results = await new SemanticScholarProvider(mock.ToHttpClient()).SearchAsync("q", "it", 5, default);
+        var results = await new SemanticScholarProvider(mock.Polite()).SearchAsync("q", "it", 5, default);
 
         Assert.Equal(2, results.Count);
         Assert.Equal(MediaType.Pdf, results[0].Media);
@@ -166,7 +166,7 @@ public class SourceProviderTests
                 ]}}
                 """);
 
-        var results = await new CrossrefProvider(mock.ToHttpClient(), "test@test.dev").SearchAsync("q", "en", 5, default);
+        var results = await new CrossrefProvider(mock.Polite(), "test@test.dev").SearchAsync("q", "en", 5, default);
 
         var c = Assert.Single(results);
         Assert.Equal("https://doi.org/10.1/x", c.Url);
@@ -189,7 +189,7 @@ public class SourceProviderTests
                 ]}
                 """);
 
-        var results = await new GutenbergProvider(mock.ToHttpClient()).SearchAsync("opticks", "en", 5, default);
+        var results = await new GutenbergProvider(mock.Polite()).SearchAsync("opticks", "en", 5, default);
 
         var c = Assert.Single(results);
         Assert.Equal("https://g.org/42.txt", c.DownloadUrl);

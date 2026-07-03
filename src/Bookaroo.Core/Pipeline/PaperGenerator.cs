@@ -111,12 +111,12 @@ public sealed class PaperGenerator(
             var queries = plan.Queries
                 .Select(q => q.Trim())
                 .Where(q => q.Length > 0)
-                .Take(3)
+                .Take(2) // keep the load on the free APIs low
                 .ToList();
             if (queries.Count > 0)
                 return queries;
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
         {
             progress.Report(new("search", 0.04, $"Pianificazione query non riuscita ({ex.Message}), uso l'argomento grezzo"));
         }
@@ -138,7 +138,9 @@ public sealed class PaperGenerator(
                     progress.Report(new("search", 0.10, $"{p.Name} [{query}]: {found.Count} risultati"));
                     return found;
                 }
-                catch (Exception ex) when (ex is not OperationCanceledException)
+                // HTTP timeouts surface as TaskCanceledException: a slow provider is a
+                // skipped provider, never a failed job; only real cancellation propagates
+                catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
                 {
                     progress.Report(new("search", 0.10, $"{p.Name} [{query}]: non disponibile ({ex.Message})"));
                     return (IReadOnlyList<SourceCandidate>)[];
@@ -178,9 +180,9 @@ public sealed class PaperGenerator(
             if (picked.Count > 0)
                 return picked;
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
         {
-            // fall through to the heuristic
+            // fall through to the heuristic (HTTP timeouts included)
             _ = ex;
         }
 
@@ -219,14 +221,13 @@ public sealed class PaperGenerator(
         IProgress<JobProgress> progress, CancellationToken ct)
     {
         var referencesDir = Path.Combine(paperDir, "references");
+        // Global concurrency cap; per-host spacing (incl. arXiv's 3s) lives in PoliteHttpClient.
         var gate = new SemaphoreSlim(4);
-        var arxivGate = new SemaphoreSlim(1); // arXiv courtesy limit: serialized + 3s spacing
 
         var tasks = selected.Select(async (candidate, i) =>
         {
             var index = i + 1;
-            var isArxiv = candidate.SourceType == SourceType.Arxiv;
-            await (isArxiv ? arxivGate : gate).WaitAsync(ct);
+            await gate.WaitAsync(ct);
             try
             {
                 var record = await snapshots.FetchAsync(candidate, index, referencesDir, language, ct);
@@ -234,13 +235,11 @@ public sealed class PaperGenerator(
                     record.DownloadOk
                         ? $"Scaricata [{index}] {candidate.Title}"
                         : $"Fallita [{index}] {candidate.Title}: {record.Error}"));
-                if (isArxiv)
-                    await Task.Delay(TimeSpan.FromSeconds(3), ct);
                 return record;
             }
             finally
             {
-                (isArxiv ? arxivGate : gate).Release();
+                gate.Release();
             }
         });
 

@@ -3,7 +3,7 @@ using Bookaroo.Core.Models;
 
 namespace Bookaroo.Core.Sources;
 
-public sealed class WikipediaProvider(HttpClient http) : ISourceProvider
+public sealed class WikipediaProvider(PoliteHttpClient http) : ISourceProvider
 {
     public string Name => "Wikipedia";
 

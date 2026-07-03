@@ -3,7 +3,7 @@ using Bookaroo.Core.Models;
 
 namespace Bookaroo.Core.Sources;
 
-public sealed class ArxivProvider(HttpClient http) : ISourceProvider
+public sealed class ArxivProvider(PoliteHttpClient http) : ISourceProvider
 {
     private static readonly XNamespace Atom = "http://www.w3.org/2005/Atom";
 

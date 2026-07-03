@@ -4,7 +4,7 @@ using Bookaroo.Core.Models;
 
 namespace Bookaroo.Core.Sources;
 
-public sealed partial class CrossrefProvider(HttpClient http, string contactEmail = "bookaroo@localhost") : ISourceProvider
+public sealed partial class CrossrefProvider(PoliteHttpClient http, string contactEmail = "bookaroo@localhost") : ISourceProvider
 {
     public string Name => "Crossref";
 

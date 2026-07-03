@@ -32,7 +32,7 @@ public static class Prompts
         var system = "You turn a study topic into effective search-engine queries. You answer with structured JSON only.";
         var user =
             $"Topic (written in {LanguageName(language)}): {topic}\n\n" +
-            "Produce 1 to 3 short search queries that academic databases (arXiv, Semantic Scholar, Crossref) " +
+            "Produce 1 or 2 short search queries that academic databases (arXiv, Semantic Scholar, Crossref) " +
             "and Wikipedia would match well for this topic.\n" +
             "Rules:\n" +
             "- Write the queries in English (that is where most sources are indexed), even if the topic is in another language.\n" +

@@ -76,6 +76,7 @@ public class LiveSmokeTests
         };
         http.DefaultRequestHeaders.UserAgent.ParseAdd("Bookaroo/0.1");
         http.DefaultRequestHeaders.UserAgent.ParseAdd("(local-research-tool; bookaroo@localhost)");
+        var polite = new PoliteHttpClient(http);
 
         try
         {
@@ -87,14 +88,14 @@ public class LiveSmokeTests
             };
             var generator = new PaperGenerator(
                 [
-                    new ArxivProvider(http),
-                    new WikipediaProvider(http),
-                    new SemanticScholarProvider(http),
-                    new CrossrefProvider(http, options.ContactEmail),
-                    new GutenbergProvider(http),
+                    new ArxivProvider(polite),
+                    new WikipediaProvider(polite),
+                    new SemanticScholarProvider(polite),
+                    new CrossrefProvider(polite, options.ContactEmail),
+                    new GutenbergProvider(polite),
                 ],
-                new SnapshotService(http),
-                new UnpaywallResolver(http, options.ContactEmail),
+                new SnapshotService(polite),
+                new UnpaywallResolver(polite, options.ContactEmail),
                 new ChatClientFactory(options),
                 options);
 

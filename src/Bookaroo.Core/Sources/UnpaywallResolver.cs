@@ -8,7 +8,7 @@ namespace Bookaroo.Core.Sources;
 /// (https://unpaywall.org/products/api — no account needed, an email is requested for politeness).
 /// Turns paywalled publisher landing pages into downloadable OA PDFs when one exists.
 /// </summary>
-public sealed class UnpaywallResolver(HttpClient http, string contactEmail)
+public sealed class UnpaywallResolver(PoliteHttpClient http, string contactEmail)
 {
     /// <summary>Returns the candidate upgraded with an OA download URL when Unpaywall finds one;
     /// otherwise the candidate unchanged. Never throws.</summary>
@@ -41,9 +41,9 @@ public sealed class UnpaywallResolver(HttpClient http, string contactEmail)
             if (landingUrl is not null)
                 return (candidate with { DownloadUrl = landingUrl }, true);
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
         {
-            // best effort — the original candidate still works as before
+            // best effort (HTTP timeouts included) — the original candidate still works as before
             _ = ex;
         }
         return (candidate, false);

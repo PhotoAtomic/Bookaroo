@@ -3,7 +3,7 @@ using Bookaroo.Core.Models;
 
 namespace Bookaroo.Core.Sources;
 
-public sealed class GutenbergProvider(HttpClient http) : ISourceProvider
+public sealed class GutenbergProvider(PoliteHttpClient http) : ISourceProvider
 {
     public string Name => "Project Gutenberg";
 

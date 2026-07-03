@@ -1,11 +1,15 @@
 using Bookaroo.Core.Localization;
 using Bookaroo.Core.Models;
 using Bookaroo.Core.Rendering;
+using Bookaroo.Core.Sources;
+using RichardSzalay.MockHttp;
 
 namespace Bookaroo.Core.Tests;
 
 public static class Fixtures
 {
+    public static PoliteHttpClient Polite(this MockHttpMessageHandler mock) => new(mock.ToHttpClient());
+
     public static PaperDocument Paper() => new()
     {
         Title = "L'entanglement quantistico: una panoramica",

@@ -5,7 +5,7 @@ namespace Bookaroo.Core.Models;
 /// <summary>Structured output of the search-planning AI call.</summary>
 public sealed record SearchPlan
 {
-    [Description("1 to 3 short English search queries (2-5 words each, no punctuation) that academic search engines would match for this topic")]
+    [Description("1 or 2 short English search queries (2-5 words each, no punctuation) that academic search engines would match for this topic")]
     public required List<string> Queries { get; init; }
 }
 

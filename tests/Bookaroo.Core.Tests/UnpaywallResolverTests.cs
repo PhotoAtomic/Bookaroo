@@ -28,7 +28,7 @@ public class UnpaywallResolverTests
                  "best_oa_location":{"url":"https://repo.edu/abc","url_for_pdf":"https://repo.edu/abc.pdf"}}
                 """);
 
-        var (resolved, upgraded) = await new UnpaywallResolver(mock.ToHttpClient(), "test@test.dev")
+        var (resolved, upgraded) = await new UnpaywallResolver(mock.Polite(), "test@test.dev")
             .ResolveAsync(Candidate(), default);
 
         Assert.True(upgraded);
@@ -47,7 +47,7 @@ public class UnpaywallResolverTests
                  "best_oa_location":{"url":"https://repo.edu/abc","url_for_pdf":null}}
                 """);
 
-        var (resolved, upgraded) = await new UnpaywallResolver(mock.ToHttpClient(), "test@test.dev")
+        var (resolved, upgraded) = await new UnpaywallResolver(mock.Polite(), "test@test.dev")
             .ResolveAsync(Candidate(), default);
 
         Assert.True(upgraded);
@@ -62,7 +62,7 @@ public class UnpaywallResolverTests
         mock.When("https://api.unpaywall.org/v2/*")
             .Respond("application/json", """{"doi":"10.1234/abc","is_oa":false,"best_oa_location":null}""");
 
-        var (resolved, upgraded) = await new UnpaywallResolver(mock.ToHttpClient(), "test@test.dev")
+        var (resolved, upgraded) = await new UnpaywallResolver(mock.Polite(), "test@test.dev")
             .ResolveAsync(Candidate(), default);
 
         Assert.False(upgraded);
@@ -75,7 +75,7 @@ public class UnpaywallResolverTests
         var mock = new MockHttpMessageHandler();
         mock.When("https://api.unpaywall.org/v2/*").Respond(System.Net.HttpStatusCode.NotFound);
 
-        var (resolved, upgraded) = await new UnpaywallResolver(mock.ToHttpClient(), "test@test.dev")
+        var (resolved, upgraded) = await new UnpaywallResolver(mock.Polite(), "test@test.dev")
             .ResolveAsync(Candidate(), default);
 
         Assert.False(upgraded);
@@ -86,7 +86,7 @@ public class UnpaywallResolverTests
     public async Task Resolve_SkipsCandidatesWithoutDoiOrWithDownload()
     {
         var mock = new MockHttpMessageHandler(); // no expectations: any request would fail the test
-        var resolver = new UnpaywallResolver(mock.ToHttpClient(), "test@test.dev");
+        var resolver = new UnpaywallResolver(mock.Polite(), "test@test.dev");
 
         var (noDoi, upgraded1) = await resolver.ResolveAsync(Candidate(doi: null), default);
         var (hasPdf, upgraded2) = await resolver.ResolveAsync(Candidate(downloadUrl: "https://x/y.pdf"), default);

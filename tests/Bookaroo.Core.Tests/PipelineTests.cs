@@ -47,7 +47,7 @@ public class PipelineTests : IDisposable
         mock.When("https://en.wikipedia.org/api/rest_v1/page/html/*")
             .Respond("text/html", "<html><body><p>Content of the English entry.</p></body></html>");
 
-        var http = mock.ToHttpClient();
+        var http = mock.Polite();
         var options = new BookarooOptions { PapersDirectory = _papersDir };
         var generator = new PaperGenerator(
             [new ArxivProvider(http), new WikipediaProvider(http)],
@@ -116,7 +116,7 @@ public class PipelineTests : IDisposable
         mock.When("https://it.wikipedia.org/api/rest_v1/page/html/*")
             .Respond("text/html", "<html><body><p>Testo.</p></body></html>");
 
-        var http = mock.ToHttpClient();
+        var http = mock.Polite();
         var options = new BookarooOptions { PapersDirectory = _papersDir };
         var generator = new PaperGenerator(
             [new ArxivProvider(http), new WikipediaProvider(http)],
