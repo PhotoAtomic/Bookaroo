@@ -27,7 +27,7 @@ builder.Services.AddSingleton<IReadOnlyList<ISourceProvider>>(sp =>
     [
         new ArxivProvider(http),
         new WikipediaProvider(http),
-        new SemanticScholarProvider(http),
+        new SemanticScholarProvider(http, options.SemanticScholarApiKey),
         new CrossrefProvider(http, options.ContactEmail),
         new GutenbergProvider(http),
     ];

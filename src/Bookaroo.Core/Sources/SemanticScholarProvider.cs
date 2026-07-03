@@ -4,7 +4,7 @@ using Bookaroo.Core.Models;
 
 namespace Bookaroo.Core.Sources;
 
-public sealed class SemanticScholarProvider(HttpClient http) : ISourceProvider
+public sealed class SemanticScholarProvider(HttpClient http, string? apiKey = null) : ISourceProvider
 {
     public string Name => "Semantic Scholar";
 
@@ -61,7 +61,12 @@ public sealed class SemanticScholarProvider(HttpClient http) : ISourceProvider
     {
         for (var attempt = 1; ; attempt++)
         {
-            using var response = await http.GetAsync(url, ct);
+            // The HttpClient is shared across providers: the key goes on the single
+            // request, never as a default header, so it can't leak to other hosts.
+            using var request = new HttpRequestMessage(HttpMethod.Get, url);
+            if (!string.IsNullOrEmpty(apiKey))
+                request.Headers.Add("x-api-key", apiKey);
+            using var response = await http.SendAsync(request, ct);
             if (response.StatusCode != HttpStatusCode.TooManyRequests)
             {
                 response.EnsureSuccessStatusCode();

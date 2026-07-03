@@ -29,6 +29,10 @@ public sealed class BookarooOptions
     public int PerSourceCharBudgetLite { get; set; } = 5_000;
 
     public string PapersDirectory { get; set; } = "papers";
-    /// <summary>Sent to Crossref (polite pool) and in the User-Agent.</summary>
+    /// <summary>Sent to Crossref and Unpaywall (polite pools) and in the User-Agent.</summary>
     public string ContactEmail { get; set; } = "bookaroo@localhost";
+
+    /// <summary>Optional Semantic Scholar Graph API key (free, on request) — avoids the
+    /// shared anonymous pool's frequent 429s. Set via user secrets.</summary>
+    public string SemanticScholarApiKey { get; set; } = "";
 }

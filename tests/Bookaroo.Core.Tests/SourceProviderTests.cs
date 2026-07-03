@@ -69,6 +69,19 @@ public class SourceProviderTests
     }
 
     [Fact]
+    public async Task SemanticScholar_SendsApiKeyHeaderWhenConfigured()
+    {
+        var mock = new MockHttpMessageHandler();
+        mock.Expect("https://api.semanticscholar.org/graph/v1/paper/search*")
+            .WithHeaders("x-api-key", "s2-key")
+            .Respond("application/json", """{"data":[]}""");
+
+        await new SemanticScholarProvider(mock.ToHttpClient(), "s2-key").SearchAsync("q", "it", 5, default);
+
+        mock.VerifyNoOutstandingExpectation();
+    }
+
+    [Fact]
     public async Task Wikipedia_SearchesRequestLanguageAndEnglish()
     {
         var mock = new MockHttpMessageHandler();

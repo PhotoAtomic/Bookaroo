@@ -55,6 +55,12 @@ I paper generati sono in `src/Bookaroo.Web/papers/` e restano consultabili dalla
 
 Sezione `Bookaroo` di `src/Bookaroo.Web/appsettings.json`: provider e modelli di default, lingua, numero di pagine, host Ollama, cartella di output, budget fonti. Tutto sovrascrivibile anche via variabili d'ambiente ASP.NET (`Bookaroo__AnthropicModel`, ecc.).
 
+**Semantic Scholar** funziona senza chiave ma con limiti condivisi (429 frequenti). Con una [chiave gratuita](https://www.semanticscholar.org/product/api) (indica la *Academic Graph API*, endpoint `/graph/v1/paper/search`):
+
+```powershell
+dotnet user-secrets set "Bookaroo:SemanticScholarApiKey" "<chiave>" --project src/Bookaroo.Web
+```
+
 Le fonti con DOI ma senza PDF libero (tipicamente Crossref → pagina dell'editore a pagamento) passano da **[Unpaywall](https://unpaywall.org)**: se esiste una versione open access legale (repository istituzionale, preprint), Bookaroo scarica quella. `ContactEmail` in configurazione viene inviata a Crossref e Unpaywall come da loro policy di cortesia — metti la tua se usi l'app intensivamente.
 
 ## Sviluppo
