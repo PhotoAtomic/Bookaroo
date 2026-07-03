@@ -1,3 +1,4 @@
+using System.Net;
 using System.Text.Json;
 using Bookaroo.Core.Models;
 
@@ -12,7 +13,7 @@ public sealed class SemanticScholarProvider(HttpClient http) : ISourceProvider
         var url = "https://api.semanticscholar.org/graph/v1/paper/search" +
                   $"?query={Uri.EscapeDataString(query)}&limit={limit}" +
                   "&fields=title,abstract,authors,year,url,externalIds,openAccessPdf";
-        using var doc = JsonDocument.Parse(await http.GetStringAsync(url, ct));
+        using var doc = JsonDocument.Parse(await GetWithRetryAsync(url, ct));
 
         var results = new List<SourceCandidate>();
         if (!doc.RootElement.TryGetProperty("data", out var data))
@@ -48,5 +49,25 @@ public sealed class SemanticScholarProvider(HttpClient http) : ISourceProvider
             });
         }
         return results;
+    }
+
+    /// <summary>The anonymous Semantic Scholar pool returns 429 often; back off and retry a few times.</summary>
+    private async Task<string> GetWithRetryAsync(string url, CancellationToken ct)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            using var response = await http.GetAsync(url, ct);
+            if (response.StatusCode != HttpStatusCode.TooManyRequests)
+            {
+                response.EnsureSuccessStatusCode();
+                return await response.Content.ReadAsStringAsync(ct);
+            }
+
+            if (attempt >= 3)
+                response.EnsureSuccessStatusCode(); // give up -> throws 429, provider is skipped
+
+            var wait = response.Headers.RetryAfter?.Delta ?? TimeSpan.FromSeconds(2 * attempt);
+            await Task.Delay(wait, ct);
+        }
     }
 }

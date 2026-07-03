@@ -11,7 +11,13 @@ public sealed class ArxivProvider(HttpClient http) : ISourceProvider
 
     public async Task<IReadOnlyList<SourceCandidate>> SearchAsync(string query, string language, int limit, CancellationToken ct)
     {
-        var url = $"https://export.arxiv.org/api/query?search_query=all:{Uri.EscapeDataString(query)}&max_results={limit}&sortBy=relevance";
+        // arXiv's search_query uses ':' and boolean operators as syntax — strip punctuation
+        // from the free text so a topic like "foo: bar" doesn't corrupt the field query.
+        var clean = new string(query.Select(c => char.IsLetterOrDigit(c) ? c : ' ').ToArray());
+        clean = string.Join(' ', clean.Split(' ', StringSplitOptions.RemoveEmptyEntries));
+        if (clean.Length == 0)
+            return [];
+        var url = $"https://export.arxiv.org/api/query?search_query=all:{Uri.EscapeDataString(clean)}&max_results={limit}&sortBy=relevance";
         var xml = await http.GetStringAsync(url, ct);
         var doc = XDocument.Parse(xml);
 

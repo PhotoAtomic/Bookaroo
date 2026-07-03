@@ -13,22 +13,22 @@ namespace Bookaroo.Core.Tests;
 [Trait("Category", "Live")]
 public class LiveSmokeTests
 {
-    [Fact]
-    public async Task Foundry_StructuredOutputCall_Works()
+    private static ChatClientFactory? FoundryFactory()
     {
         var resource = Environment.GetEnvironmentVariable("BOOKAROO_FOUNDRY_RESOURCE");
         var key = Environment.GetEnvironmentVariable("BOOKAROO_FOUNDRY_KEY");
-        if (resource is null || key is null)
+        return resource is null || key is null
+            ? null
+            : new ChatClientFactory(new BookarooOptions { FoundryResource = resource, FoundryApiKey = key, MaxOutputTokens = 2048 });
+    }
+
+    [Fact]
+    public async Task Foundry_StructuredOutputCall_Works()
+    {
+        if (FoundryFactory() is not { } factory)
             return; // credentials not provided in this environment
 
-        var factory = new ChatClientFactory(new BookarooOptions
-        {
-            FoundryResource = resource,
-            FoundryApiKey = key,
-            MaxOutputTokens = 2048,
-        });
         using var client = factory.Create("foundry");
-
         var selection = await StructuredAi.GetAsync<SourceSelection>(client,
             "You select sources and answer with structured JSON.",
             "Candidates: 1. A relevant paper 2. An off-topic blog post 3. A relevant encyclopedia entry. " +
@@ -36,6 +36,29 @@ public class LiveSmokeTests
             default);
 
         Assert.Equal([1, 3], selection.Selected.Order());
+    }
+
+    [Fact]
+    public async Task Foundry_SearchPlan_ProducesCleanEnglishKeywords()
+    {
+        if (FoundryFactory() is not { } factory)
+            return;
+
+        using var client = factory.Create("foundry");
+        var (system, user) = Prompts.SearchPlan(
+            "spiking neural network: teoria e costruzione di un semplice prototipo in .net", "it");
+        var plan = await StructuredAi.GetAsync<SearchPlan>(client, system, user, default);
+
+        Assert.InRange(plan.Queries.Count, 1, 3);
+        Assert.All(plan.Queries, q =>
+        {
+            Assert.DoesNotContain(':', q);          // no field-query syntax
+            Assert.True(q.Split(' ').Length <= 6);  // short keyword queries
+        });
+        // the core concept must survive; incidental implementation detail should be dropped
+        Assert.Contains(plan.Queries, q => q.Contains("spiking", StringComparison.OrdinalIgnoreCase)
+                                        || q.Contains("neuromorphic", StringComparison.OrdinalIgnoreCase));
+        Assert.DoesNotContain(plan.Queries, q => q.Contains(".net", StringComparison.OrdinalIgnoreCase));
     }
 
     [Fact]

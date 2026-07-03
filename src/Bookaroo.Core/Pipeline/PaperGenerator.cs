@@ -33,14 +33,18 @@ public sealed class PaperGenerator(
 
         try
         {
-            progress.Report(new("search", 0.05, $"Ricerca fonti per: {request.Topic}"));
-            var candidates = await SearchAsync(request, progress, ct);
+            var chatClient = chatFactory.Create(request.Provider);
+
+            progress.Report(new("search", 0.03, "Pianificazione delle query di ricerca"));
+            var queries = await PlanQueriesAsync(chatClient, request, progress, ct);
+
+            progress.Report(new("search", 0.05, $"Ricerca fonti ({string.Join(", ", queries)})"));
+            var candidates = await SearchAsync(request, queries, progress, ct);
             if (candidates.Count == 0)
                 throw new InvalidOperationException(
                     "Nessuna fonte trovata. Prova a riformulare l'argomento (una frase inglese di solito trova più fonti).");
 
             progress.Report(new("select", 0.20, $"{candidates.Count} candidati trovati, selezione in corso"));
-            var chatClient = chatFactory.Create(request.Provider);
             var selected = await SelectAsync(chatClient, request, candidates, ct);
             progress.Report(new("select", 0.30, $"Selezionate {selected.Count} fonti"));
 
@@ -91,23 +95,51 @@ public sealed class PaperGenerator(
         }
     }
 
-    private async Task<List<SourceCandidate>> SearchAsync(GenerationRequest request, IProgress<JobProgress> progress, CancellationToken ct)
+    /// <summary>Asks the AI for a few good English search queries; falls back to the raw topic.</summary>
+    private async Task<List<string>> PlanQueriesAsync(
+        Microsoft.Extensions.AI.IChatClient chatClient, GenerationRequest request,
+        IProgress<JobProgress> progress, CancellationToken ct)
     {
-        var perProvider = 8;
-        var tasks = providers.Select(async p =>
+        try
         {
-            try
+            var (system, user) = Prompts.SearchPlan(request.Topic, request.Language);
+            var plan = await StructuredAi.GetAsync<SearchPlan>(chatClient, system, user, ct);
+            var queries = plan.Queries
+                .Select(q => q.Trim())
+                .Where(q => q.Length > 0)
+                .Take(3)
+                .ToList();
+            if (queries.Count > 0)
+                return queries;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            progress.Report(new("search", 0.04, $"Pianificazione query non riuscita ({ex.Message}), uso l'argomento grezzo"));
+        }
+        return [request.Topic];
+    }
+
+    private async Task<List<SourceCandidate>> SearchAsync(
+        GenerationRequest request, IReadOnlyList<string> queries,
+        IProgress<JobProgress> progress, CancellationToken ct)
+    {
+        var perProvider = Math.Max(4, 8 / queries.Count);
+        var tasks = providers.SelectMany(p => queries.Select(query => (Provider: p, Query: query)))
+            .Select(async pair =>
             {
-                var found = await p.SearchAsync(request.Topic, request.Language, perProvider, ct);
-                progress.Report(new("search", 0.10, $"{p.Name}: {found.Count} risultati"));
-                return found;
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                progress.Report(new("search", 0.10, $"{p.Name}: non disponibile ({ex.Message})"));
-                return (IReadOnlyList<SourceCandidate>)[];
-            }
-        });
+                var (p, query) = pair;
+                try
+                {
+                    var found = await p.SearchAsync(query, request.Language, perProvider, ct);
+                    progress.Report(new("search", 0.10, $"{p.Name} [{query}]: {found.Count} risultati"));
+                    return found;
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    progress.Report(new("search", 0.10, $"{p.Name} [{query}]: non disponibile ({ex.Message})"));
+                    return (IReadOnlyList<SourceCandidate>)[];
+                }
+            });
 
         var results = await Task.WhenAll(tasks);
 

@@ -15,6 +15,35 @@ public static class Prompts
         var other => other,
     };
 
+    public static (string System, string User) SearchPlanning(string topic, string language)
+    {
+        var system = "You turn a paper topic into effective search-engine queries. You answer with structured JSON only.";
+        var user =
+            $"Paper topic (in {LanguageName(language)}): {topic}\n\n" +
+            "Produce 1 to 3 short ENGLISH search queries (2-5 words each) to find relevant sources on " +
+            "arXiv, Wikipedia, Semantic Scholar, Crossref and Project Gutenberg.\n" +
+            "Rules: no punctuation, no boolean operators, focus on the core subject " +
+            "(ignore incidental details like the programming language of an example or the requested format).";
+        return (system, user);
+    }
+
+    public static (string System, string User) SearchPlan(string topic, string language)
+    {
+        var system = "You turn a study topic into effective search-engine queries. You answer with structured JSON only.";
+        var user =
+            $"Topic (written in {LanguageName(language)}): {topic}\n\n" +
+            "Produce 1 to 3 short search queries that academic databases (arXiv, Semantic Scholar, Crossref) " +
+            "and Wikipedia would match well for this topic.\n" +
+            "Rules:\n" +
+            "- Write the queries in English (that is where most sources are indexed), even if the topic is in another language.\n" +
+            "- 2 to 5 words each, keywords only. No punctuation, no quotes, no boolean operators, no field prefixes.\n" +
+            "- Capture the core concept, not incidental words. Ignore meta-words like 'theory', 'introduction', " +
+            "'simple', 'prototype', 'tutorial', or an implementation language/framework unless it is the actual subject.\n" +
+            "- Example: topic \"spiking neural network: teoria e costruzione di un prototipo in .NET\" -> " +
+            "[\"spiking neural networks\", \"neuromorphic computing\"] (drop 'theory', 'prototype', '.NET').";
+        return (system, user);
+    }
+
     public static (string System, string User) Selection(string topic, string language, IReadOnlyList<SourceCandidate> candidates, int count)
     {
         var system = "You are a research librarian selecting the most authoritative and relevant open sources " +
@@ -27,10 +56,11 @@ public static class Prompts
         sb.AppendLine($"Below are {candidates.Count} candidate sources (metadata only). " +
                       $"Select the best {count} for grounding the paper.");
         sb.AppendLine("Rules:");
-        sb.AppendLine("- Prefer authoritative, on-topic sources over tangential ones.");
-        sb.AppendLine("- Aim for diversity: include at least one encyclopedic source (Wikipedia) and at least one scholarly source (arXiv/Semantic Scholar/Crossref) when available.");
+        sb.AppendLine("- Relevance is the priority: only pick sources genuinely about the topic. It is better to return FEWER sources than to include off-topic ones.");
+        sb.AppendLine($"- If a candidate is clearly unrelated to \"{topic}\" (a different field, a coincidental keyword match), DO NOT select it, even to reach the target count.");
+        sb.AppendLine("- Among on-topic sources, aim for diversity: at least one encyclopedic source (Wikipedia) and at least one scholarly source (arXiv/Semantic Scholar/Crossref) when available.");
         sb.AppendLine("- English sources are fine even if the paper is in another language.");
-        sb.AppendLine("- Return the numbers of the selected candidates.");
+        sb.AppendLine("- Return the numbers of the selected candidates (may be fewer than the target if not enough are relevant).");
         sb.AppendLine();
 
         for (var i = 0; i < candidates.Count; i++)

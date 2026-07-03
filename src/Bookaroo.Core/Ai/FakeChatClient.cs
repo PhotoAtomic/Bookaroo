@@ -7,6 +7,7 @@ namespace Bookaroo.Core.Ai;
 /// call with the first indices and the synthesis call with a canned Italian paper.</summary>
 public sealed class FakeChatClient : IChatClient
 {
+    private const string SearchPlanJson = """{"queries":["test topic"]}""";
     private const string SelectionJson = """{"selected":[1,2,3]}""";
 
     private const string PaperJson = """
@@ -30,11 +31,13 @@ public sealed class FakeChatClient : IChatClient
 
     public Task<ChatResponse> GetResponseAsync(IEnumerable<ChatMessage> messages, ChatOptions? options = null, CancellationToken cancellationToken = default)
     {
-        var wantsSelection =
-            options?.ResponseFormat is ChatResponseFormatJson { Schema: { } schema } &&
-            schema.ToString().Contains("selected", StringComparison.OrdinalIgnoreCase);
-
-        var json = wantsSelection ? SelectionJson : PaperJson;
+        var schema = (options?.ResponseFormat as ChatResponseFormatJson)?.Schema?.ToString() ?? "";
+        var json = schema switch
+        {
+            _ when schema.Contains("queries", StringComparison.OrdinalIgnoreCase) => SearchPlanJson,
+            _ when schema.Contains("selected", StringComparison.OrdinalIgnoreCase) => SelectionJson,
+            _ => PaperJson,
+        };
         return Task.FromResult(new ChatResponse(new ChatMessage(ChatRole.Assistant, json)));
     }
 

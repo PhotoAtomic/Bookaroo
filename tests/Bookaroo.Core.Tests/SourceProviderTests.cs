@@ -38,6 +38,37 @@ public class SourceProviderTests
     }
 
     [Fact]
+    public async Task Arxiv_StripsPunctuationFromQuery()
+    {
+        var mock = new MockHttpMessageHandler();
+        // colons and other punctuation must not reach the search_query as syntax
+        mock.Expect("https://export.arxiv.org/api/query")
+            .WithQueryString("search_query", "all:spiking neural network teoria prototipo in NET")
+            .WithQueryString("max_results", "5")
+            .Respond("application/atom+xml", "<feed xmlns=\"http://www.w3.org/2005/Atom\"></feed>");
+
+        await new ArxivProvider(mock.ToHttpClient())
+            .SearchAsync("spiking neural network: teoria, prototipo in .NET", "it", 5, default);
+
+        mock.VerifyNoOutstandingExpectation();
+    }
+
+    [Fact]
+    public async Task SemanticScholar_RetriesOn429ThenSucceeds()
+    {
+        var mock = new MockHttpMessageHandler();
+        mock.Expect("https://api.semanticscholar.org/graph/v1/paper/search*")
+            .Respond(System.Net.HttpStatusCode.TooManyRequests);
+        mock.Expect("https://api.semanticscholar.org/graph/v1/paper/search*")
+            .Respond("application/json", """{"data":[{"paperId":"x","title":"T","url":"https://s2/x","authors":[]}]}""");
+
+        var results = await new SemanticScholarProvider(mock.ToHttpClient()).SearchAsync("q", "it", 5, default);
+
+        Assert.Single(results);
+        mock.VerifyNoOutstandingExpectation();
+    }
+
+    [Fact]
     public async Task Wikipedia_SearchesRequestLanguageAndEnglish()
     {
         var mock = new MockHttpMessageHandler();
