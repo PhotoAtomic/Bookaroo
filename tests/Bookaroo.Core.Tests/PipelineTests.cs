@@ -60,7 +60,12 @@ public class PipelineTests : IDisposable
         var progress = new Progress<JobProgress>(p => { lock (progressLines) progressLines.Add($"{p.Stage} {p.Percent}"); });
 
         var result = await generator.GenerateAsync(
-            new GenerationRequest { Topic = "argomento di prova", Provider = "fake" },
+            new GenerationRequest
+            {
+                Topic = "argomento di prova",
+                Thesis = "Una tesi di prova da valutare con le fonti.", // exercises the evaluation path end-to-end
+                Provider = "fake",
+            },
             progress, CancellationToken.None);
 
         var dir = Path.Combine(_papersDir, result.Slug);

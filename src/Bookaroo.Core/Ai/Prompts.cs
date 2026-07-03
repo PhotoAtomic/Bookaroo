@@ -27,30 +27,49 @@ public static class Prompts
         return (system, user);
     }
 
-    public static (string System, string User) SearchPlan(string topic, string language)
+    public static (string System, string User) SearchPlan(string topic, string language, string? thesis = null)
     {
         var system = "You turn a study topic into effective search-engine queries. You answer with structured JSON only.";
-        var user =
-            $"Topic (written in {LanguageName(language)}): {topic}\n\n" +
-            "Produce 1 or 2 short search queries that academic databases (arXiv, Semantic Scholar, Crossref) " +
-            "and Wikipedia would match well for this topic.\n" +
+
+        const string commonRules =
             "Rules:\n" +
             "- Write the queries in English (that is where most sources are indexed), even if the topic is in another language.\n" +
             "- 2 to 5 words each, keywords only. No punctuation, no quotes, no boolean operators, no field prefixes.\n" +
             "- Capture the core concept, not incidental words. Ignore meta-words like 'theory', 'introduction', " +
-            "'simple', 'prototype', 'tutorial', or an implementation language/framework unless it is the actual subject.\n" +
+            "'simple', 'prototype', 'tutorial', or an implementation language/framework unless it is the actual subject.\n";
+
+        if (thesis is not null)
+        {
+            var user =
+                $"Title/topic (written in {LanguageName(language)}): {topic}\n\n" +
+                $"The user proposes the following idea/thesis to be evaluated against the literature:\n{thesis}\n\n" +
+                "Decompose the thesis into its distinct verifiable claims, then produce 2 or 3 short search queries, " +
+                "each targeting a different claim, so the retrieved sources can support OR contradict the thesis.\n" +
+                commonRules;
+            return (system, user);
+        }
+
+        return (system,
+            $"Topic (written in {LanguageName(language)}): {topic}\n\n" +
+            "Produce 1 or 2 short search queries that academic databases (arXiv, Semantic Scholar, Crossref) " +
+            "and Wikipedia would match well for this topic.\n" +
+            commonRules +
             "- Example: topic \"spiking neural network: teoria e costruzione di un prototipo in .NET\" -> " +
-            "[\"spiking neural networks\", \"neuromorphic computing\"] (drop 'theory', 'prototype', '.NET').";
-        return (system, user);
+            "[\"spiking neural networks\", \"neuromorphic computing\"] (drop 'theory', 'prototype', '.NET').");
     }
 
-    public static (string System, string User) Selection(string topic, string language, IReadOnlyList<SourceCandidate> candidates, int count)
+    public static (string System, string User) Selection(string topic, string language, IReadOnlyList<SourceCandidate> candidates, int count, string? thesis = null)
     {
         var system = "You are a research librarian selecting the most authoritative and relevant open sources " +
                      "for a short educational paper. You answer with structured JSON only.";
 
         var sb = new StringBuilder();
         sb.AppendLine($"Topic: {topic}");
+        if (thesis is not null)
+        {
+            sb.AppendLine($"The sources will be used to EVALUATE this user thesis:\n{thesis}");
+            sb.AppendLine("Prefer sources that bear directly on the thesis's claims — evidence FOR and AGAINST are equally valuable.");
+        }
         sb.AppendLine($"Paper language: {LanguageName(language)}");
         sb.AppendLine();
         sb.AppendLine($"Below are {candidates.Count} candidate sources (metadata only). " +
@@ -78,7 +97,8 @@ public static class Prompts
 
     public static (string System, string User) Synthesis(
         string topic, string language, int pages,
-        IReadOnlyList<(SourceRecord Record, string Excerpt)> sources)
+        IReadOnlyList<(SourceRecord Record, string Excerpt)> sources,
+        string? thesis = null)
     {
         var targetWords = pages * 500;
         var lang = LanguageName(language);
@@ -88,10 +108,29 @@ public static class Prompts
             "in the register of a scientific article: precise, neutral, well structured. " +
             "You ground factual claims in the numbered sources provided, blending them with your own knowledge, " +
             "and you cite them inline with bracketed numbers like [1]. " +
-            "You never invent sources and you only cite the numbers you were given.";
+            "You never invent sources and you only cite the numbers you were given." +
+            (thesis is null
+                ? ""
+                : " When evaluating a user's thesis you are rigorous and intellectually honest: " +
+                  "you weigh evidence for and against impartially, you never flatter the author, " +
+                  "and if the evidence contradicts the thesis you say so plainly.");
 
         var sb = new StringBuilder();
-        sb.AppendLine($"Write an educational paper in {lang} about: {topic}");
+        if (thesis is null)
+        {
+            sb.AppendLine($"Write an educational paper in {lang} about: {topic}");
+        }
+        else
+        {
+            sb.AppendLine($"Write an evaluation paper in {lang}. Title/topic: {topic}");
+            sb.AppendLine();
+            sb.AppendLine($"The author proposes this thesis:\n{thesis}");
+            sb.AppendLine();
+            sb.AppendLine("Required approach:");
+            sb.AppendLine("1. Present the thesis faithfully and decompose it into its key verifiable claims.");
+            sb.AppendLine("2. For each claim, examine what the sources say: supporting evidence, contradicting evidence, open questions. Cite [n].");
+            sb.AppendLine("3. In the conclusions, deliver a clear verdict: supported / partially supported / contradicted / insufficient evidence — with the reasoning. Do not hedge to be polite; do not overstate beyond what the sources justify.");
+        }
         sb.AppendLine();
         sb.AppendLine($"Length target: about {targetWords} words (±20%), i.e. roughly {pages} A4 pages.");
         sb.AppendLine("Structure: title, abstract (100-150 words, no citations), 3 to 6 sections, conclusions.");

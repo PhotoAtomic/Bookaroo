@@ -47,6 +47,10 @@ dotnet run --project src/Bookaroo.Web
 
 Apri l'URL indicato in console (es. `https://localhost:7xxx`), inserisci l'argomento, scegli pagine/lingua/modello e premi **Genera il paper**. L'avanzamento è mostrato in tempo reale; a fine run trovi il link al PDF e l'elenco delle fonti. La generazione richiede tipicamente 1–3 minuti.
 
+### Modalità "valuta la mia tesi"
+
+Oltre all'argomento puoi compilare il campo **"La tua tesi"** descrivendo una tua idea o teoria: Bookaroo la scompone nelle sue affermazioni verificabili, cerca fonti su ciascuna (incluse quelle contrarie), e il paper diventa una **valutazione**: presentazione della tesi, esame delle prove claim per claim, e un verdetto motivato nelle conclusioni — *avvalorata*, *parzialmente avvalorata*, *confutata* o *prove insufficienti*. Il prompt impone onestà intellettuale: se le fonti contraddicono la tesi, il paper lo dice chiaramente.
+
 I paper generati sono in `src/Bookaroo.Web/papers/` e restano consultabili dalla pagina **Paper generati** (servita anche via browser su `/papers/...`).
 
 > **Nota sui link "copia locale" nel PDF**: sono link relativi a file locali; i viewer desktop (SumatraPDF, Acrobat — che chiede conferma la prima volta) li aprono correttamente, mentre i viewer integrati nei browser spesso li ignorano. In quel caso usa i link della web app o apri direttamente la cartella `references/`.

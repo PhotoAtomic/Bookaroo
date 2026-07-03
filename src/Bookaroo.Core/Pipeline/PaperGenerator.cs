@@ -36,7 +36,9 @@ public sealed class PaperGenerator(
         {
             var chatClient = chatFactory.Create(request.Provider);
 
-            progress.Report(new("search", 0.03, "Pianificazione delle query di ricerca"));
+            progress.Report(new("search", 0.03, request.Thesis is null
+                ? "Pianificazione delle query di ricerca"
+                : "Scomposizione della tesi in query di ricerca"));
             var queries = await PlanQueriesAsync(chatClient, request, progress, ct);
 
             progress.Report(new("search", 0.05, $"Ricerca fonti ({string.Join(", ", queries)})"));
@@ -62,8 +64,10 @@ public sealed class PaperGenerator(
             var budget = chatFactory.PerSourceCharBudget(request.Provider);
             var withExcerpts = cited.Select(r => (Record: r, Excerpt: SafeExcerpt(r, tmpDir, budget))).ToList();
 
-            progress.Report(new("synthesize", 0.60, $"Sintesi del paper ({request.Provider})"));
-            var (system, user) = Prompts.Synthesis(request.Topic, request.Language, request.Pages, withExcerpts);
+            progress.Report(new("synthesize", 0.60, request.Thesis is null
+                ? $"Sintesi del paper ({request.Provider})"
+                : $"Valutazione della tesi con le fonti ({request.Provider})"));
+            var (system, user) = Prompts.Synthesis(request.Topic, request.Language, request.Pages, withExcerpts, request.Thesis);
             var paper = await StructuredAi.GetAsync<PaperDocument>(chatClient, system, user, ct);
             paper = Sanitize(paper, cited.Select(r => r.Index).ToHashSet());
 
@@ -106,12 +110,13 @@ public sealed class PaperGenerator(
     {
         try
         {
-            var (system, user) = Prompts.SearchPlan(request.Topic, request.Language);
+            var (system, user) = Prompts.SearchPlan(request.Topic, request.Language, request.Thesis);
             var plan = await StructuredAi.GetAsync<SearchPlan>(chatClient, system, user, ct);
             var queries = plan.Queries
                 .Select(q => q.Trim())
                 .Where(q => q.Length > 0)
-                .Take(2) // keep the load on the free APIs low
+                // keep the load on the free APIs low; a thesis gets one extra query to cover its claims
+                .Take(request.Thesis is null ? 2 : 3)
                 .ToList();
             if (queries.Count > 0)
                 return queries;
@@ -169,7 +174,7 @@ public sealed class PaperGenerator(
         var count = Math.Min(chatFactory.MaxSelectedSources(request.Provider), candidates.Count);
         try
         {
-            var (system, user) = Prompts.Selection(request.Topic, request.Language, candidates, count);
+            var (system, user) = Prompts.Selection(request.Topic, request.Language, candidates, count, request.Thesis);
             var selection = await StructuredAi.GetAsync<SourceSelection>(chatClient, system, user, ct);
             var picked = selection.Selected
                 .Where(i => i >= 1 && i <= candidates.Count)

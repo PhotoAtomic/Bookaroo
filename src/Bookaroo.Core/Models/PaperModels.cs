@@ -47,6 +47,12 @@ public sealed record PaperDocument
 public sealed record GenerationRequest
 {
     public required string Topic { get; init; }
+
+    /// <summary>Optional user idea/theory. When set, the paper decomposes it into claims,
+    /// searches evidence for each, and delivers a verdict (supported / refuted / inconclusive)
+    /// instead of a plain expository paper.</summary>
+    public string? Thesis { get; init; }
+
     public int Pages { get; init; } = 2;
     public string Language { get; init; } = "it";
     public string Provider { get; init; } = "anthropic";

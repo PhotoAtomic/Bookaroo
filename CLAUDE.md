@@ -16,7 +16,7 @@ Requires the .NET 10 SDK. `ANTHROPIC_API_KEY` / `OPENAI_API_KEY` env vars enable
 
 ## What Bookaroo does
 
-Generates short educational papers (default ~2 pages, default language Italian) as PDFs: searches free sources (arXiv, Wikipedia, Semantic Scholar, Crossref, Gutenberg), downloads a local copy of each source used, has an LLM synthesize a scientific-paper-style document grounded in excerpts, and renders it with a clickable bibliography (each entry links to the local snapshot via relative path AND the original URL). Output folder per paper: `papers/<slug>/{paper.pdf, paper.json, sources.json, references/NN-*.ext}` — designed to be portable.
+Generates short educational papers (default ~2 pages, default language Italian) as PDFs: searches free sources (arXiv, Wikipedia, Semantic Scholar, Crossref, Gutenberg), downloads a local copy of each source used, has an LLM synthesize a scientific-paper-style document grounded in excerpts, and renders it with a clickable bibliography (each entry links to the local snapshot via relative path AND the original URL). A second mode: `GenerationRequest.Thesis` (optional) switches every prompt to *evaluation* — the user's idea is decomposed into claims, sources are gathered for AND against, and the conclusions must deliver an impartial verdict (supported / partially / contradicted / insufficient evidence). Output folder per paper: `papers/<slug>/{paper.pdf, paper.json, sources.json, references/NN-*.ext}` — designed to be portable.
 
 ## Architecture
 

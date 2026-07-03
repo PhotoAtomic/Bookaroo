@@ -18,8 +18,14 @@
 
 <div class="card">
     <label class="field">
-        Argomento
+        Argomento / titolo
         <input @bind="_topic" @bind:event="oninput" placeholder="Es. L'entanglement quantistico" disabled="@IsRunning" />
+    </label>
+
+    <label class="field">
+        La tua tesi (opzionale)
+        <textarea @bind="_thesis" @bind:event="oninput" rows="4" disabled="@IsRunning"
+                  placeholder="Descrivi qui una tua idea o teoria: verrà scomposta nelle sue affermazioni, cercata nelle fonti, e il paper la valuterà con un verdetto motivato — avvalorata, confutata o prove insufficienti."></textarea>
     </label>
 
     <div class="row">
@@ -48,8 +54,9 @@
         </label>
     </div>
 
-    <button class="primary" @onclick="Start" disabled="@(IsRunning || string.IsNullOrWhiteSpace(_topic))">
-        @(IsRunning ? "Generazione in corso…" : "Genera il paper")
+    <button class="primary" @onclick="Start"
+            disabled="@(IsRunning || (string.IsNullOrWhiteSpace(_topic) && string.IsNullOrWhiteSpace(_thesis)))">
+        @(IsRunning ? "Generazione in corso…" : string.IsNullOrWhiteSpace(_thesis) ? "Genera il paper" : "Valuta la tesi")
     </button>
 </div>
 
@@ -106,6 +113,7 @@
 
 @code {
     private string _topic = "";
+    private string _thesis = "";
     private int _pages;
     private string _language = "it";
     private string _provider = "anthropic";
@@ -125,9 +133,15 @@
 
     private void Start()
     {
+        var thesis = string.IsNullOrWhiteSpace(_thesis) ? null : _thesis.Trim();
+        var topic = _topic.Trim();
+        if (topic.Length == 0 && thesis is not null)
+            topic = thesis.Length > 80 ? thesis[..80] : thesis; // title fallback from the thesis
+
         _job = Jobs.Start(new GenerationRequest
         {
-            Topic = _topic.Trim(),
+            Topic = topic,
+            Thesis = thesis,
             Pages = Math.Clamp(_pages, 1, 10),
             Language = _language,
             Provider = _provider,
