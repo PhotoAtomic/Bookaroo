@@ -69,6 +69,34 @@ public class SourceProviderTests
     }
 
     [Fact]
+    public async Task SemanticScholar_SpacesConcurrentRequestsByAtLeastOneSecond()
+    {
+        var requestTimes = new List<DateTimeOffset>();
+        var mock = new MockHttpMessageHandler();
+        mock.When("https://api.semanticscholar.org/graph/v1/paper/search*")
+            .Respond(_ =>
+            {
+                lock (requestTimes) requestTimes.Add(DateTimeOffset.Now);
+                return new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+                {
+                    Content = new StringContent("""{"data":[]}""", System.Text.Encoding.UTF8, "application/json"),
+                };
+            });
+
+        var provider = new SemanticScholarProvider(mock.ToHttpClient(), "s2-key");
+        await Task.WhenAll(
+            provider.SearchAsync("query one", "it", 5, default),
+            provider.SearchAsync("query two", "it", 5, default),
+            provider.SearchAsync("query three", "it", 5, default));
+
+        Assert.Equal(3, requestTimes.Count);
+        var ordered = requestTimes.Order().ToList();
+        for (var i = 1; i < ordered.Count; i++)
+            Assert.True(ordered[i] - ordered[i - 1] >= TimeSpan.FromSeconds(1),
+                $"requests {i - 1} and {i} were only {(ordered[i] - ordered[i - 1]).TotalMilliseconds:F0}ms apart");
+    }
+
+    [Fact]
     public async Task SemanticScholar_SendsApiKeyHeaderWhenConfigured()
     {
         var mock = new MockHttpMessageHandler();

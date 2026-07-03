@@ -6,6 +6,13 @@ namespace Bookaroo.Core.Sources;
 
 public sealed class SemanticScholarProvider(HttpClient http, string? apiKey = null) : ISourceProvider
 {
+    /// <summary>The API allows ~1 request/second (with key). Requests are serialized and
+    /// spaced by at least this interval, whatever concurrency the pipeline uses.</summary>
+    private static readonly TimeSpan MinRequestInterval = TimeSpan.FromSeconds(1.5);
+
+    private readonly SemaphoreSlim _gate = new(1, 1);
+    private DateTimeOffset _lastRequestAt = DateTimeOffset.MinValue;
+
     public string Name => "Semantic Scholar";
 
     public async Task<IReadOnlyList<SourceCandidate>> SearchAsync(string query, string language, int limit, CancellationToken ct)
@@ -61,12 +68,7 @@ public sealed class SemanticScholarProvider(HttpClient http, string? apiKey = nu
     {
         for (var attempt = 1; ; attempt++)
         {
-            // The HttpClient is shared across providers: the key goes on the single
-            // request, never as a default header, so it can't leak to other hosts.
-            using var request = new HttpRequestMessage(HttpMethod.Get, url);
-            if (!string.IsNullOrEmpty(apiKey))
-                request.Headers.Add("x-api-key", apiKey);
-            using var response = await http.SendAsync(request, ct);
+            using var response = await SendThrottledAsync(url, ct);
             if (response.StatusCode != HttpStatusCode.TooManyRequests)
             {
                 response.EnsureSuccessStatusCode();
@@ -78,6 +80,30 @@ public sealed class SemanticScholarProvider(HttpClient http, string? apiKey = nu
 
             var wait = response.Headers.RetryAfter?.Delta ?? TimeSpan.FromSeconds(2 * attempt);
             await Task.Delay(wait, ct);
+        }
+    }
+
+    /// <summary>Serializes requests to the API and enforces <see cref="MinRequestInterval"/> between them.</summary>
+    private async Task<HttpResponseMessage> SendThrottledAsync(string url, CancellationToken ct)
+    {
+        await _gate.WaitAsync(ct);
+        try
+        {
+            var wait = _lastRequestAt + MinRequestInterval - DateTimeOffset.Now;
+            if (wait > TimeSpan.Zero)
+                await Task.Delay(wait, ct);
+
+            // The HttpClient is shared across providers: the key goes on the single
+            // request, never as a default header, so it can't leak to other hosts.
+            using var request = new HttpRequestMessage(HttpMethod.Get, url);
+            if (!string.IsNullOrEmpty(apiKey))
+                request.Headers.Add("x-api-key", apiKey);
+            return await http.SendAsync(request, ct);
+        }
+        finally
+        {
+            _lastRequestAt = DateTimeOffset.Now;
+            _gate.Release();
         }
     }
 }
